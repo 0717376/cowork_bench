@@ -186,7 +186,7 @@ build_staging() {
 # ---------------------------------------------------------------------------
 # Start an ephemeral container.
 #   $1 = container name
-#   $2 = host path mounted read-only at /workspace/tasks
+#   $2 = host path mounted at /workspace/tasks
 # ---------------------------------------------------------------------------
 start_container() {
     local cname="$1" tasks_src="$2"
@@ -204,9 +204,15 @@ start_container() {
 
     # Always mounted: dumps (agent output), tasks (sanitized for agent / full for
     # eval — the isolation mechanism), configs (MCP server defs).
+    # Some preprocessors rebuild fixtures under the task directory. Only the
+    # disposable, sanitized agent copy needs write access.
+    local tasks_mode=ro
+    if [[ "$tasks_src" == "$STAGING_DIR/tasks" ]]; then
+        tasks_mode=rw
+    fi
     local mount_args=(
         -v "$OUTPUT_DIR:/workspace/dumps"
-        -v "$tasks_src:/workspace/tasks:ro"
+        -v "$tasks_src:/workspace/tasks:$tasks_mode"
         -v "$(pwd)/configs:/workspace/configs:ro"
     )
     # Harness/engine code ships INSIDE the image (Dockerfile COPY . .). By default
